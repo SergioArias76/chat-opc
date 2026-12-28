@@ -2,6 +2,7 @@
 name = "chat-opc"
 version = "0.8.2"
 edition = "2021"
+license = "MIT"
 description = "Chat OPC: chat de la Oficina Provincial de Contrataciones para la red local"
 default-run = "chat-opc"
 

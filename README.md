@@ -15,6 +15,7 @@
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?style=flat-square&logo=windows&logoColor=white" alt="Windows" />
   <img src="https://img.shields.io/badge/cifrado-X25519%20%2B%20ChaCha20--Poly1305-2E7D32?style=flat-square" alt="Cifrado" />
   <img src="https://img.shields.io/badge/versi%C3%B3n-0.8.2-58A6FF?style=flat-square" alt="Versión 0.8.2" />
+  <img src="https://img.shields.io/badge/licencia-MIT-yellow?style=flat-square" alt="Licencia MIT" />
 </p>
 
 <p align="center">
@@ -101,6 +102,12 @@ El buscador de GIFs necesita una clave propia de GIPHY en `giphy-clave.txt`
 (no está en el repositorio). Para publicar versiones que se actualicen solas
 hay que generar una clave propia con `opc-firmar generar-clave` y poner su
 parte pública en `src/update.rs`.
+
+## Licencia
+
+El código está bajo la [licencia MIT](LICENSE). La tipografía Geist de
+`assets/fuentes` tiene su propia licencia, la SIL Open Font License
+([OFL-Geist.txt](assets/fuentes/OFL-Geist.txt)).
 
 ---
 
