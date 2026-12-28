@@ -1,0 +1,8 @@
+# Compilación
+/target/
+
+# Clave de la API de GIPHY (se lee al compilar, ver build.rs)
+giphy-clave.txt
+
+# Manuales internos para la oficina
+/manuales/
