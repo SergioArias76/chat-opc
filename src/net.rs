@@ -72,7 +72,47 @@ struct Beacon {
     /// Estado con texto ("Vuelvo 15 hs"), v0.6+.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     note: String,
+    /// Vacaciones: este PC tiene la base (principal) o una copia (respaldo), v0.9+.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    vac: Option<VacAnuncio>,
 }
+
+/// Lo que anuncia un PC que guarda la base de Vacaciones.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VacAnuncio {
+    /// "p": principal (la que atiende); "c": copia de respaldo.
+    pub r: String,
+    /// Época: sube cada vez que otro PC toma el relevo.
+    pub e: u64,
+    /// Número de cambio dentro de la época.
+    pub c: u64,
+}
+
+/// Un PC con Vacaciones, visto desde acá.
+#[derive(Clone, Debug)]
+pub struct VacPeer {
+    pub id: u64,
+    pub name: String,
+    pub addr: SocketAddr,
+    pub pk: [u8; 32],
+    pub anuncio: VacAnuncio,
+}
+
+type VacHandler = Box<dyn Fn(Conn, serde_json::Value) + Send + Sync>;
+static VAC_HANDLER: std::sync::OnceLock<VacHandler> = std::sync::OnceLock::new();
+
+/// Quién atiende los pedidos `{"vac": …}` que llegan por la red (solo cifrados).
+pub fn set_vac_handler(f: VacHandler) {
+    let _ = VAC_HANDLER.set(f);
+}
+
+#[derive(Deserialize)]
+struct VacEnvelope {
+    vac: serde_json::Value,
+}
+
+/// Pedidos de Vacaciones: hasta 8 MiB (un adjunto de 5 MiB en base64).
+pub const MAX_VAC_BYTES: u64 = 8 * 1024 * 1024;
 
 fn old_version() -> String {
     "0.1.0".into()
@@ -218,6 +258,7 @@ struct Peer {
     status: Status,
     note: String,
     pk: Option<[u8; 32]>,
+    vac: Option<VacAnuncio>,
 }
 
 impl Peer {
@@ -251,6 +292,7 @@ struct Shared {
     manual: Vec<String>,
     /// Compañeros que nos llegaron desde otra subred: se les responde directo.
     learned: HashSet<Ipv4Addr>,
+    vac: Option<VacAnuncio>,
 }
 
 pub struct Net {
@@ -331,6 +373,7 @@ pub fn start(
         keys: keys.clone(),
         manual,
         learned: HashSet::new(),
+        vac: None,
     }));
 
     {
@@ -483,6 +526,7 @@ fn send_beacon_to(udp: &UdpSocket, shared: &Mutex<Shared>, bye: bool, direct: &[
             status: s.status,
             pk: crypto::to_hex(&s.keys.public),
             note: s.note.clone(),
+            vac: s.vac.clone(),
         };
         (beacon, s.learned.iter().copied().collect::<Vec<_>>())
     };
@@ -540,6 +584,7 @@ fn receive_beacons(udp: UdpSocket, shared: &Mutex<Shared>, tx: &Sender<NetEvent>
                     status: Status::Disponible,
                     note: String::new(),
                     pk: None,
+                    vac: None,
                 });
                 peer.last_seen = Instant::now();
                 peer.pk = crypto::from_hex32(&b.pk);
@@ -549,6 +594,7 @@ fn receive_beacons(udp: UdpSocket, shared: &Mutex<Shared>, tx: &Sender<NetEvent>
                 peer.signed = b.signed;
                 peer.status = b.status;
                 peer.note = b.note.chars().take(60).collect();
+                peer.vac = b.vac;
                 is_new.then_some(NetEvent::PeerJoined(b.id))
             }
         };
@@ -582,7 +628,7 @@ fn prune_peers(shared: &Mutex<Shared>, tx: &Sender<NetEvent>, ctx: &egui::Contex
 // ---------------------------------------------------------------- Conexiones entrantes
 
 /// Lee una línea de como mucho `max` bytes (sin el salto). `None` al terminar.
-fn read_line_limited(r: &mut impl BufRead, max: u64) -> io::Result<Option<String>> {
+pub fn read_line_limited(r: &mut impl BufRead, max: u64) -> io::Result<Option<String>> {
     let mut buf = Vec::new();
     let n = r.by_ref().take(max).read_until(b'\n', &mut buf)?;
     if n == 0 {
@@ -603,21 +649,27 @@ fn handle_connection(stream: TcpStream, tx: &Sender<NetEvent>, ctx: &egui::Conte
     let mut plain = BufConn::new(stream);
     let Ok(Some(first)) = read_line_limited(&mut plain, MAX_INCOMING_BYTES) else { return };
     // ¿Conexión cifrada? Entonces el resto llega dentro del canal cifrado.
-    let (mut conn, mut pending): (Conn, Option<String>) = match serde_json::from_str::<Hello>(&first) {
+    let (mut conn, mut pending, secure): (Conn, Option<String>, bool) = match serde_json::from_str::<Hello>(&first) {
         Ok(hello) if hello.cifrado == 1 => match crypto::accept(plain, &hello, keys) {
-            Ok(sec) => (BufConn::new(Box::new(sec)), None),
+            Ok(sec) => (BufConn::new(Box::new(sec)), None, true),
             Err(_) => return,
         },
-        _ => (BufConn::new(Box::new(plain)), Some(first)),
+        _ => (BufConn::new(Box::new(plain)), Some(first), false),
     };
+    // Los pedidos de Vacaciones pueden traer un adjunto: línea más larga, solo cifrada.
+    let max = if secure { MAX_VAC_BYTES } else { MAX_INCOMING_BYTES };
     loop {
         let line = match pending.take() {
             Some(l) => l,
-            None => match read_line_limited(&mut conn, MAX_INCOMING_BYTES) {
+            None => match read_line_limited(&mut conn, max) {
                 Ok(Some(l)) => l,
                 _ => return,
             },
         };
+        // Solo los pedidos de Vacaciones pueden pasar del límite de siempre.
+        if line.len() as u64 > MAX_INCOMING_BYTES && !line.starts_with("{\"vac\"") {
+            return;
+        }
         if let Ok(Envelope { opc }) = serde_json::from_str::<Envelope>(&line) {
             match opc {
                 Packet::SyncRequest { from, since } => return serve_sync(conn, store, from, since),
@@ -630,6 +682,11 @@ fn handle_connection(stream: TcpStream, tx: &Sender<NetEvent>, ctx: &egui::Conte
             notify(tx, ctx, NetEvent::Legacy(msg));
         } else if let Ok(UpdateRequest { update_request: true }) = serde_json::from_str(&line) {
             return serve_update(conn);
+        } else if let Ok(VacEnvelope { vac }) = serde_json::from_str::<VacEnvelope>(&line) {
+            if let (true, Some(h)) = (secure, VAC_HANDLER.get()) {
+                h(conn, vac);
+            }
+            return;
         }
     }
 }
@@ -1084,6 +1141,42 @@ impl Net {
 
 impl Net {
     /// Avisa a los demás que este PC se desconecta.
+    /// Vacaciones: qué anuncia este PC en su beacon (None: nada).
+    pub fn set_vac(&self, anuncio: Option<VacAnuncio>) {
+        self.shared.lock().unwrap().vac = anuncio;
+    }
+
+    /// Compañeros que anuncian tener la base de Vacaciones (solo con clave pública).
+    pub fn vac_peers(&self) -> Vec<VacPeer> {
+        let s = self.shared.lock().unwrap();
+        s.peers
+            .iter()
+            .filter_map(|(id, p)| {
+                Some(VacPeer { id: *id, name: p.name.clone(), addr: p.addr, pk: p.pk?, anuncio: p.vac.clone()? })
+            })
+            .collect()
+    }
+
+    /// Compañeros conectados con clave pública: (id, nombre, clave).
+    pub fn secure_peers(&self) -> Vec<(u64, String, [u8; 32])> {
+        let s = self.shared.lock().unwrap();
+        s.peers.iter().filter_map(|(id, p)| Some((*id, p.name.clone(), p.pk?))).collect()
+    }
+
+    pub fn my_public_key(&self) -> [u8; 32] {
+        self.shared.lock().unwrap().keys.public
+    }
+
+    pub fn keys(&self) -> Arc<Keys> {
+        self.shared.lock().unwrap().keys.clone()
+    }
+
+    /// Conexión cifrada con un compañero. Solo responde quien tiene la clave
+    /// privada de `pk`: así se sabe con qué PC se está hablando.
+    pub fn connect_secure(addr: SocketAddr, pk: [u8; 32], read_timeout: u64) -> io::Result<Conn> {
+        connect(addr, Some(pk), Duration::from_secs(3), read_timeout)
+    }
+
     pub fn say_goodbye(&self) {
         send_beacon(&self.udp, &self.shared, true);
     }

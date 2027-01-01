@@ -49,6 +49,20 @@ impl Keys {
         let public = PublicKey::from(&secret).to_bytes();
         Keys { secret, public }
     }
+
+    /// Código de autenticación que solo pueden calcular este PC y el dueño de
+    /// `their_public` (mismo secreto DH de los dos lados). Lo usa Vacaciones
+    /// para que un PC de respaldo demuestre quién es.
+    pub fn mac(&self, their_public: &[u8; 32], datos: &[u8]) -> Option<[u8; 32]> {
+        let shared = self.secret.diffie_hellman(&PublicKey::from(*their_public)).to_bytes();
+        if shared == [0u8; 32] {
+            return None;
+        }
+        let hk = Hkdf::<Sha256>::new(Some(b"opc vacaciones mac v1"), &shared);
+        let mut out = [0u8; 32];
+        hk.expand(datos, &mut out).ok()?;
+        Some(out)
+    }
 }
 
 #[derive(Serialize, Deserialize)]

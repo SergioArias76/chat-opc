@@ -13,6 +13,14 @@ fn main() {
         }
     }
 
+    // Planillas oficiales de Control de personal: no están en el repositorio
+    // público. Si la carpeta formularios/ existe, se incluyen en el .exe.
+    println!("cargo::rustc-check-cfg=cfg(opc_formularios)");
+    println!("cargo:rerun-if-changed=formularios");
+    if std::path::Path::new("formularios/planillas.rs").exists() {
+        println!("cargo:rustc-cfg=opc_formularios");
+    }
+
     println!("cargo:rerun-if-changed=assets/chat-opc.rc");
     println!("cargo:rerun-if-changed=assets/chat-opc.ico");
     embed_resource::compile_for("assets/chat-opc.rc", ["chat-opc"], embed_resource::NONE)

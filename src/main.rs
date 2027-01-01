@@ -21,6 +21,7 @@ mod store;
 mod theme;
 mod tray;
 mod update;
+mod vacaciones;
 mod view;
 
 use eframe::egui;

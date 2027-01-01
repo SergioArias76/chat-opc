@@ -4,5 +4,8 @@
 # Clave de la API de GIPHY (se lee al compilar, ver build.rs)
 giphy-clave.txt
 
+# Planillas oficiales de Control de personal (no son públicas; ver build.rs)
+/formularios/
+
 # Manuales internos para la oficina
 /manuales/

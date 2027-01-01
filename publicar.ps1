@@ -14,6 +14,11 @@ Set-Location $PSScriptRoot
 $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
 Write-Host "== Publicando OPC v$version ==" -ForegroundColor Cyan
 
+if (-not (Test-Path .\formularios\planillas.rs)) {
+    Write-Host "Faltan las planillas oficiales (carpeta formularios\). No se publica una version sin formularios." -ForegroundColor Red
+    exit 1
+}
+
 cargo build --release
 if ($LASTEXITCODE -ne 0) { Write-Host "Fallo la compilacion" -ForegroundColor Red; exit 1 }
 

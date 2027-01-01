@@ -1,6 +1,6 @@
 [package]
 name = "chat-opc"
-version = "0.8.2"
+version = "0.9.0"
 edition = "2021"
 license = "MIT"
 description = "Chat OPC: chat de la Oficina Provincial de Contrataciones para la red local"
@@ -44,6 +44,10 @@ windows = { version = "0.62", features = [
     "Win32_Graphics_Imaging",
     "Win32_System_Com",
 ] }
+rusqlite = { version = "0.37", features = ["bundled", "backup"] }
+pbkdf2 = { version = "0.12", default-features = false, features = ["hmac"] }
+base64 = "0.22"
+zip = { version = "4", default-features = false, features = ["deflate"] }
 
 [build-dependencies]
 embed-resource = "3.0.12"

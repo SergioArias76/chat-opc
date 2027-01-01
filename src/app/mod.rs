@@ -204,6 +204,9 @@ pub struct OfiChat {
     mention_names: Vec<String>,
     flash: Option<(String, Instant)>,
     last_title: String,
+    /// Programa de OPC que se ve: el chat o Vacaciones.
+    programa: crate::vacaciones::pantalla::Programa,
+    vacaciones: crate::vacaciones::pantalla::Pantalla,
 }
 
 impl OfiChat {
@@ -218,6 +221,8 @@ impl OfiChat {
             }
         }
         let (core, ui_rx) = Core::start(cc.egui_ctx.clone());
+        // Vacaciones atiende la red aunque nadie lo abra (puede ser la principal o un respaldo).
+        let vac = crate::vacaciones::red::Servicio::iniciar(core.clone());
         let tray = Tray::create(core.clone(), cc.egui_ctx.clone());
         // Si se abre OPC otra vez, se muestra esta ventana en lugar de abrir otra copia.
         let show_ctx = cc.egui_ctx.clone();
@@ -273,6 +278,11 @@ impl OfiChat {
             mention_names: Vec::new(),
             flash: None,
             last_title: String::new(),
+            programa: match std::env::var("CHATOPC_PROGRAMA").as_deref() {
+                Ok("vacaciones") => crate::vacaciones::pantalla::Programa::Vacaciones,
+                _ => Default::default(),
+            },
+            vacaciones: crate::vacaciones::pantalla::Pantalla::new(vac, cc.egui_ctx.clone()),
             #[cfg(feature = "video")]
             guion: guion::Guion::desde_entorno(),
         };
@@ -824,6 +834,15 @@ impl eframe::App for OfiChat {
         if title != self.last_title {
             ctx.send_viewport_cmd(ViewportCommand::Title(title.clone()));
             self.last_title = title;
+        }
+
+        if self.programa == crate::vacaciones::pantalla::Programa::Vacaciones {
+            let mut programa = self.programa;
+            self.vacaciones.ui(ctx, &mut programa, unread);
+            self.programa = programa;
+            self.draw_flash(ctx);
+            self.hover = self.hover_next.take();
+            return;
         }
 
         egui::SidePanel::left("sidebar")

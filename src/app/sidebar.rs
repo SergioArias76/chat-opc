@@ -4,6 +4,10 @@ use super::*;
 
 impl OfiChat {
     pub(super) fn sidebar(&mut self, ui: &mut egui::Ui, peers: &[PeerInfo]) {
+        egui::TopBottomPanel::top("programas")
+            .frame(Frame::new())
+            .show_separator_line(false)
+            .show_inside(ui, |ui| crate::vacaciones::pantalla::selector(ui, &mut self.programa, 0));
         egui::TopBottomPanel::bottom("me")
             .frame(Frame::new().inner_margin(Margin { top: 10, ..Default::default() }))
             .show_separator_line(false)

@@ -9,6 +9,15 @@ pub struct Version {
 
 pub const NOVEDADES: &[Version] = &[
     Version {
+        version: "0.9.0",
+        items: &[
+            ("✨", "OPC ahora es el pack de programas de la oficina: arriba a la izquierda elegís entre Chat y Control de personal."),
+            ("👥", "Control de personal: tu legajo, tus licencias, las horas de salida del mes, el artículo 125 y tus días de vacaciones, siempre a mano."),
+            ("🖨", "Las solicitudes salen impresas en los formularios oficiales, ya completados con lo que cargaste."),
+            ("✓", "La base vive en una PC principal y otras guardan copia: si la principal no está, otra toma el relevo sola."),
+        ],
+    },
+    Version {
         version: "0.8.2",
         items: &[
             ("✓", "Arreglado: al abrir «Recordarme» un mensaje, el chat ya no se cierra cuando una de las opciones cae miércoles o sábado."),

@@ -36,6 +36,10 @@ pub enum Icon {
     More,
     Alert,
     BellOff,
+    Chat,
+    Calendar,
+    Folder,
+    Printer,
 }
 
 impl Icon {
@@ -105,6 +109,31 @@ pub fn paint(p: &Painter, center: Pos2, size: f32, icon: Icon, color: Color32) {
     };
 
     match icon {
+        Icon::Chat => {
+            let mut pts = arc_pts(16.0, 8.0, 4.0, -PI / 2.0, 0.0);
+            pts.extend(arc_pts(16.0, 13.0, 4.0, 0.0, PI / 2.0));
+            pts.extend([at(10.0, 17.0), at(6.5, 20.5), at(6.5, 17.0)]);
+            pts.extend(arc_pts(7.5, 13.0, 4.0, PI / 2.0 + 0.25, PI));
+            pts.extend(arc_pts(8.0, 8.0, 4.0, PI, 1.5 * PI));
+            closed(pts);
+        }
+        Icon::Calendar => {
+            rounded(3.5, 5.0, 20.5, 20.5, 2.5);
+            line(&[(3.5, 10.0), (20.5, 10.0)]);
+            line(&[(8.0, 3.0), (8.0, 7.0)]);
+            line(&[(16.0, 3.0), (16.0, 7.0)]);
+            p.circle_filled(at(8.5, 14.5), 1.2 * k, color);
+            p.circle_filled(at(12.0, 14.5), 1.2 * k, color);
+            p.circle_filled(at(15.5, 14.5), 1.2 * k, color);
+        }
+        Icon::Folder => {
+            closed(vec![at(3.0, 6.0), at(9.5, 6.0), at(11.5, 8.5), at(21.0, 8.5), at(21.0, 19.0), at(3.0, 19.0)]);
+        }
+        Icon::Printer => {
+            closed(vec![at(7.0, 9.0), at(7.0, 3.5), at(17.0, 3.5), at(17.0, 9.0)]);
+            rounded(3.0, 9.0, 21.0, 17.0, 2.0);
+            closed(vec![at(7.0, 14.0), at(17.0, 14.0), at(17.0, 20.5), at(7.0, 20.5)]);
+        }
         Icon::Search => {
             circle(10.5, 10.5, 6.5);
             line(&[(15.5, 15.5), (20.5, 20.5)]);
